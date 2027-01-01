@@ -45,8 +45,11 @@ export async function saveInlineSnapshots(
   )
 }
 
-const defaultStartObjectRegex =
-  /(?:toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot)\s*\(\s*(?:\/\*[\s\S]*\*\/\s*|\/\/.*(?:[\n\r\u2028\u2029]\s*|[\t\v\f \xA0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]))*\{/
+const commentAndSpace = String.raw`\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*(?:[\n\r\u2028\u2029]\s*|[\t\v\f \xA0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]))*`
+
+const defaultStartObjectRegex = new RegExp(
+  `((?:toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot)${commentAndSpace})\\(${commentAndSpace}\\{`,
+)
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -74,13 +77,14 @@ function replaceObjectSnap(
     return false
   }
 
-  _code = _code.slice(startMatch.index)
+  const callStart = startMatch.index + startMatch[1].length
+  _code = _code.slice(callStart)
 
   let callEnd = getCallLastIndex(_code)
   if (callEnd === null) {
     return false
   }
-  callEnd += index + startMatch.index
+  callEnd += index + callStart
 
   const shapeStart = index + startMatch.index + startMatch[0].length
   const shapeEnd = getObjectShapeEndIndex(code, shapeStart)
@@ -150,8 +154,9 @@ function getCodeStartingAtIndex(code: string, index: number, methodNames: string
   }
 }
 
-const defaultStartRegex =
-  /(?:toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot)\s*\(\s*(?:\/\*[\s\S]*\*\/\s*|\/\/.*(?:[\n\r\u2028\u2029]\s*|[\t\v\f \xA0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]))*[\w$]*(['"`)])/
+const defaultStartRegex = new RegExp(
+  `(?:toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot)${commentAndSpace}\\(${commentAndSpace}[\\w$]*(['"\`)])`,
+)
 
 const buildStartRegex = memo((assertionName: string) => {
   const replaced = defaultStartRegex.source.replace(

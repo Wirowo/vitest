@@ -117,3 +117,84 @@ test('flaky', { retry: 1 }, ({ task }) => {
     "
   `)
 })
+
+test('updates inline snapshots with comments between matcher and parentheses', async () => {
+  const { stderr, errorTree, fs } = await runInlineTests(
+    {
+      'basic.test.ts': `
+import { expect, test } from 'vitest'
+
+test('line comment', () => {
+  expect(0).toMatchInlineSnapshot
+    // comment before parens
+    ()
+})
+
+test('block comments', () => {
+  expect('a').toMatchInlineSnapshot /* first */ ()
+  expect('b').toMatchInlineSnapshot /* second */ ()
+})
+
+test('object matcher with comment', () => {
+  expect({ a: 1 }).toMatchInlineSnapshot
+    // comment (with parens)
+    ({ a: expect.any(Number) })
+})
+
+test('throw matcher with comment', () => {
+  expect(() => {
+    throw new Error('boom')
+  }).toThrowErrorMatchingInlineSnapshot
+    // error comment
+    ()
+})
+`,
+    },
+    { update: true },
+  )
+  expect(stderr).toBe('')
+  expect(errorTree()).toMatchInlineSnapshot(`
+    {
+      "basic.test.ts": {
+        "block comments": "passed",
+        "line comment": "passed",
+        "object matcher with comment": "passed",
+        "throw matcher with comment": "passed",
+      },
+    }
+  `)
+  expect(fs.readFile('basic.test.ts')).toMatchInlineSnapshot(`
+    "
+    import { expect, test } from 'vitest'
+
+    test('line comment', () => {
+      expect(0).toMatchInlineSnapshot
+        // comment before parens
+        (\`0\`)
+    })
+
+    test('block comments', () => {
+      expect('a').toMatchInlineSnapshot /* first */ (\`"a"\`)
+      expect('b').toMatchInlineSnapshot /* second */ (\`"b"\`)
+    })
+
+    test('object matcher with comment', () => {
+      expect({ a: 1 }).toMatchInlineSnapshot
+        // comment (with parens)
+        ({ a: expect.any(Number) }, \`
+        {
+          "a": Any<Number>,
+        }
+      \`)
+    })
+
+    test('throw matcher with comment', () => {
+      expect(() => {
+        throw new Error('boom')
+      }).toThrowErrorMatchingInlineSnapshot
+        // error comment
+        (\`[Error: boom]\`)
+    })
+    "
+  `)
+})

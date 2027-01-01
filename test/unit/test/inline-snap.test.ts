@@ -201,5 +201,88 @@ ${indent}}\`)
         \`)"
       `)
     })
+
+    it('with comment between matcher and parentheses', async () => {
+      const code = `
+  expect({ foo: 'bar' }).toMatchInlineSnapshot
+    // comment (with parens)
+    ({ foo: expect.any(String) })
+  `
+      const s = new MagicString(code)
+      replaceInlineSnap(
+        code,
+        s,
+        25,
+        `
+      {
+        "foo": Any<String>,
+      }
+    `,
+      )
+
+      expect(s.toString()).toMatchInlineSnapshot(`
+        "
+          expect({ foo: 'bar' }).toMatchInlineSnapshot
+            // comment (with parens)
+            ({ foo: expect.any(String) }, \`
+            {
+                    "foo": Any<String>,
+                  }
+          \`)
+          "
+      `)
+    })
+  })
+
+  it('replaceInlineSnap with single-line comment before parentheses', async () => {
+    const code = `
+  expect(0).toMatchInlineSnapshot
+    // comment
+    ()
+  `
+    const s = new MagicString(code)
+    replaceInlineSnap(code, s, 0, '0')
+    expect(s.toString()).toMatchInlineSnapshot(`
+      "
+        expect(0).toMatchInlineSnapshot
+          // comment
+          (\`0\`)
+        "
+    `)
+  })
+
+  it('replaceInlineSnap with block comment before parentheses', async () => {
+    const code = `
+  expect('a').toMatchInlineSnapshot /* c1 */ ()
+  expect('b').toMatchInlineSnapshot /* c2 */ ()
+  `
+    const s = new MagicString(code)
+    replaceInlineSnap(code, s, 0, '"a"')
+    replaceInlineSnap(code, s, code.indexOf("expect('b')"), '"b"')
+    expect(s.toString()).toMatchInlineSnapshot(`
+      "
+        expect('a').toMatchInlineSnapshot /* c1 */ (\`"a"\`)
+        expect('b').toMatchInlineSnapshot /* c2 */ (\`"b"\`)
+        "
+    `)
+  })
+
+  it('replaceInlineSnap with multiple comments before parentheses and existing snapshot', async () => {
+    const code = `
+  expect('foo').toMatchInlineSnapshot
+    // comment 1
+    /* comment 2 */
+    ('"old"')
+  `
+    const s = new MagicString(code)
+    replaceInlineSnap(code, s, 0, '"bar"')
+    expect(s.toString()).toMatchInlineSnapshot(`
+      "
+        expect('foo').toMatchInlineSnapshot
+          // comment 1
+          /* comment 2 */
+          (\`"bar"\`)
+        "
+    `)
   })
 })
